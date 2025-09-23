@@ -30,7 +30,7 @@ export const stripeWebHooks = async (request, response) => {
         const { transactionId, appId } = session.metadata;
 
         if (appId === "smartgpt") {
-          const transaction = await Transaction.findById({transactionId, isPaid: false});
+          const transaction = await Transaction.findById({transactionId});
 
           //update credits in user account
           await User.updateOne({_id: transaction.userId}, {$inc: {credits: transaction.credits}})
