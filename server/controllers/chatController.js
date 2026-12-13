@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Chat from "../models/Chat.js";
 
 //API controller for creating a new chat
@@ -50,20 +51,35 @@ export const getChats = async (req, res) => {
 //API controller to delete a chat
 
 export const deleteChat = async (req,res) => {
+    const { chatId } = req.body || {}
+
+    if (typeof chatId !== "string" || !mongoose.Types.ObjectId.isValid(chatId)) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid chat id"
+        })
+    }
+
     try {
         const userId = req.user._id;
-        const { chatId } = req.body
 
-        await Chat.deleteOne({ _id: chatId, userId })
+        const result = await Chat.deleteOne({ _id: chatId, userId: String(userId) })
 
-        res.json({
+        if (result.deletedCount === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Chat not found"
+            })
+        }
+
+        return res.json({
             success: true,
             message: 'Chat deleted!'
         })
     } catch (error) {
-        res.json({
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to delete chat"
         })
     }
 }

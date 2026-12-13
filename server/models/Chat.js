@@ -9,7 +9,7 @@ const ChatSchema = new mongoose.Schema({
         {
             isImage: {type: Boolean, required: true},
             isPublished: {type: Boolean, required: false},
-            role: {type: String, requireed: true},
+            role: {type: String, required: true},
             content: { type: String, required: true},
             timestamp: {type: Number, required: true},
         }
