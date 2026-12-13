@@ -45,14 +45,6 @@ export const assets = {
     gallery_icon
 };
 
-export const dummyUserData = {
-    "_id": "689c6deed410acddc0d95a0e",
-    "name": "Sir Hillary",
-    "email": "admin@example.com",
-    "password": "$2b$10$VESVdPDjL5LF.KCU6jKyqeXNSLASAAfpR2kkIJExtMO.PJvZJAudy",
-    "credits": 200,
-}
-
 // copy for server controllers
 export const dummyPlans = [
     {

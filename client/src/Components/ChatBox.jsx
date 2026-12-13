@@ -1,122 +1,277 @@
-/* eslint-disable no-unused-vars */
-import React, { useEffect, useRef, useState } from 'react'
-import { useAppContext } from '../Context/AppContext'
-import { assets } from '../assets/assets';
-import Message from './Message';
-import toast from 'react-hot-toast';
+import React, { useEffect, useRef, useState } from "react";
+import { useAppContext } from "../Context/AppContext";
+import { assets } from "../assets/assets";
+import Message from "./Message";
+import toast from "react-hot-toast";
+import { authConfig, getErrorMessage } from "../utils/api";
 
 const ChatBox = () => {
+  const containerRef = useRef(null);
+  const selectedChatRef = useRef(null);
+  const requestSequenceRef = useRef(0);
 
-  const containerRef = useRef(null)
+  const {
+    selectedChat,
+    theme,
+    user,
+    axios,
+    token,
+    setChats,
+    setSelectedChat,
+    fetchUser,
+  } = useAppContext();
 
-  const { selectedChat, theme, user, axios, token, setUser} = useAppContext();
-
-  const [messages, setMessages] = useState([])
+  const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
-
-  const [prompt, setPrompt] = useState('')
-  const [mode, setMode] = useState('text');
+  const [prompt, setPrompt] = useState("");
+  const [mode, setMode] = useState("text");
   const [isPublished, setIsPublished] = useState(false);
 
-  const onSubmit = async (e) => {
+  useEffect(() => {
+    selectedChatRef.current = selectedChat;
+    setMessages(selectedChat?.messages || []);
+  }, [selectedChat]);
+
+  const updateChatMessages = (chatId, updater) => {
+    setChats((currentChats) =>
+      currentChats.map((chat) =>
+        chat._id === chatId
+          ? {
+              ...chat,
+              messages: updater(chat.messages || []),
+              updatedAt: new Date().toISOString(),
+            }
+          : chat
+      )
+    );
+
+    setSelectedChat((currentChat) =>
+      currentChat?._id === chatId
+        ? {
+            ...currentChat,
+            messages: updater(currentChat.messages || []),
+            updatedAt: new Date().toISOString(),
+          }
+        : currentChat
+    );
+  };
+
+  const isCurrentChat = (chatId) =>
+    selectedChatRef.current?._id === chatId;
+
+  const onSubmit = async (event) => {
+    event.preventDefault();
+    if (loading) return;
+
+    const chatId = selectedChat?._id;
+    const promptCopy = prompt;
+
+    if (!user) {
+      toast("Login to send a message");
+      return;
+    }
+
+    if (!chatId) {
+      toast.error("Select or create a chat before sending a message");
+      return;
+    }
+
+    if (!promptCopy.trim()) return;
+
+    const requestId = ++requestSequenceRef.current;
+    const optimisticMessage = {
+      role: "user",
+      content: promptCopy,
+      timestamp: Date.now(),
+      isImage: false,
+      isPublished: false,
+    };
+
+    setLoading(true);
+    setPrompt("");
+    setMessages((currentMessages) => [
+      ...currentMessages,
+      optimisticMessage,
+    ]);
+
     try {
-      e.preventDefault();
+      const { data } = await axios.post(
+        `/api/message/${mode}`,
+        { chatId, prompt: promptCopy, isPublished },
+        authConfig(token)
+      );
 
-      if(!user) return toast('Login to send message');
-      setLoading(true);
-
-      const promptCopy = prompt
-      setMessages(prev => [...prev, {role:'user', content: prompt, timestamp: Date.now(), isImage: false}])
-
-      const {data} = await axios.post(`/api/message/${mode}`, {chatId: selectedChat._id, prompt, isPublished}, {headers: {Authorization: token}})
-
-      if (data.success) {
-        setMessages(prev => [...prev, data.reply])
-
-        //decrease the credits
-        if(mode === 'image'){
-          setUser(prev => ({...prev, credits: prev.credits - 2}))
-        }else{
-          setUser(prev => ({...prev, credits: prev.credits - 1}))
-        }
-      }else{
-        toast.error(data.message)
-        setPrompt(promptCopy)
+      if (!data.success || !data.reply) {
+        throw new Error(data.message || "Unable to send message");
       }
+
+      const reply = {
+        role: data.reply.role,
+        content: data.reply.content,
+        timestamp: data.reply.timestamp,
+        isImage: Boolean(data.reply.isImage),
+        isPublished: Boolean(data.reply.isPublished),
+      };
+
+      updateChatMessages(chatId, (currentMessages) => [
+        ...currentMessages,
+        optimisticMessage,
+        reply,
+      ]);
+
+      if (isCurrentChat(chatId) && requestSequenceRef.current === requestId) {
+        setMessages((currentMessages) => [
+          ...currentMessages.filter((message) => message !== optimisticMessage),
+          reply,
+        ]);
+      }
+
+      // The message response has no credit balance. Refresh the authoritative
+      // user record after the successful operation.
+      void fetchUser();
     } catch (error) {
-      toast.error(error.message)
-    }finally{
-      setPrompt('')
-      setLoading(false)
-    }
-  }
+      updateChatMessages(chatId, (currentMessages) =>
+        currentMessages.filter((message) => message !== optimisticMessage)
+      );
 
-  useEffect(()=>{
-    if(selectedChat){
-      setMessages(selectedChat.messages)
-    }
-  },[selectedChat])
+      if (isCurrentChat(chatId) && requestSequenceRef.current === requestId) {
+        setMessages((currentMessages) =>
+          currentMessages.filter((message) => message !== optimisticMessage)
+        );
+        setPrompt(promptCopy);
+      }
 
-  useEffect(()=>{
-    if(containerRef.current){
-      containerRef.current.scrollTo({
-        top: containerRef.current.scrollHeight,
-        behavior: 'smooth'
-      })
+      toast.error(getErrorMessage(error));
+    } finally {
+      if (requestSequenceRef.current === requestId) {
+        setLoading(false);
+      }
     }
-  },[messages])
+  };
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+
+    containerRef.current.scrollTo({
+      top: containerRef.current.scrollHeight,
+      behavior: "smooth",
+    });
+  }, [messages]);
+
+  const creditCost = mode === "image" ? 2 : 1;
 
   return (
-    <div className='flex-1 flex flex-col justify-between m-5 md:m-10 xl:mx-30 max-md:mt-14 2xl:pr-40'>
-
-
-      {/* Chat messages */}
-      <div ref={containerRef} className='flex-1 mb-5 overflow-y-scroll'>
+    <main className="flex min-w-0 flex-1 flex-col justify-between px-4 pb-5 pt-16 sm:px-6 md:p-8 xl:px-20 2xl:pr-40">
+      <div
+        ref={containerRef}
+        className="flex-1 overflow-y-auto pb-5"
+        aria-live="polite"
+      >
         {messages.length === 0 && (
-          <div className=' h-full flex flex-col items-center justfy-center gap-2 text-primary'>
-            <img src={theme === 'dark' ? assets.logo_full : assets.logo_full_dark} alt="logos" className='w-full max-w-56 sm:max-w-68' />
-            <p className='mt-5 text-4xl sm:text-6xl text-center text-gray-400 dark:text-white'>Ask me anything</p>
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-[#0077FF]">
+            <img
+              src={theme === "dark" ? assets.logo_full : assets.logo_full_dark}
+              alt="SmartGPT"
+              className="w-full max-w-56 sm:max-w-68"
+            />
+            <p className="mt-5 text-center text-4xl text-gray-400 sm:text-6xl dark:text-white">
+              Ask me anything
+            </p>
+            {!selectedChat && (
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                Create a chat to get started.
+              </p>
+            )}
           </div>
         )}
 
-        {messages.map((message, index)=> <Message key={index} message={message}/>)}
+        {messages.map((message, index) => (
+          <Message
+            key={message._id || `${message.timestamp}-${index}`}
+            message={message}
+            imagePrompt={
+              message.isImage ? messages[index - 1]?.content : undefined
+            }
+          />
+        ))}
 
-        {/* three dots Loading animation */}
-
-        {
-          loading && <div className='loeader flex items-center gap-1.5'>
-            <div className='w-1.5 h-1.5 rounded-full bg-gray-500 dark:bg-white animate-bounce'></div>
-            <div className='w-1.5 h-1.5 rounded-full bg-gray-500 dark:bg-white animate-bounce'></div>
-            <div className='w-1.5 h-1.5 rounded-full bg-gray-500 dark:bg-white animate-bounce'></div>
+        {loading && (
+          <div
+            className="loader flex items-center gap-1.5 px-4 py-3"
+            aria-label="Assistant is generating a response"
+          >
+            <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-500 dark:bg-white" />
+            <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-500 dark:bg-white" />
+            <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-500 dark:bg-white" />
           </div>
-        }
+        )}
       </div>
 
-      {mode === 'image' && (
-        <label className='inline-flex items-center gap-2 mb-3 text-sm mx-auto'>
-          <p className='text-xs'>Publish Generated Image to Community</p>
-          <input className='cursor-pointer' type="checkbox" checked={isPublished} onChange={(e)=> setIsPublished(e.target.checked)} />
+      {mode === "image" && (
+        <label className="mx-auto mb-3 inline-flex items-center gap-2 text-sm">
+          <input
+            className="cursor-pointer"
+            type="checkbox"
+            checked={isPublished}
+            onChange={(event) => setIsPublished(event.target.checked)}
+            disabled={loading}
+          />
+          <span className="text-xs">
+            Publish generated image to the community
+          </span>
         </label>
       )}
 
-      {/* Form input for creating prompts. */}
-      <form onSubmit={onSubmit} className='bg-primary/20 dark:bg-[#583c79]/30 border border-primary dark:border-[#80609f]/30 rounded-full w-full max-w-2xl p-3 pl-4 mx-auto flex gap-4 items-center' >
-        <select onChange={(e)=>setMode(e.target.value)} value={mode} className='text-sm pl-3 pr-2 outline-none'>
-          <option className='dark:bg-purple-900' value="text">Text</option>
-          <option value="image" className='dark:bg-purple-900'>Image</option>
+      <form
+        onSubmit={onSubmit}
+        className="mx-auto flex w-full max-w-3xl items-center gap-3 rounded-2xl border border-sky-300 bg-sky-50 p-2.5 pl-3 shadow-sm dark:border-sky-900 dark:bg-[#0b2a3b]"
+      >
+        <label className="sr-only" htmlFor="message-mode">
+          Response type
+        </label>
+        <select
+          id="message-mode"
+          onChange={(event) => setMode(event.target.value)}
+          value={mode}
+          disabled={loading}
+          className="rounded-lg bg-transparent px-2 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]"
+        >
+          <option value="text">Text · 1 credit</option>
+          <option value="image">Image · 2 credits</option>
         </select>
-        <input onChange={(e)=> setPrompt(e.target.value)} value={prompt} type="text" placeholder='Type your prompt here' className='flex-1 w-full text-sm outline-none' required />
-        <button disabled={loading}>
-          <img src={loading ? assets.stop_icon : assets.send_icon} alt={loading ? "stop-icon" : "send-icon"} className='w-8 cursor-pointer' />
+        <label className="sr-only" htmlFor="chat-prompt">
+          Message
+        </label>
+        <input
+          id="chat-prompt"
+          onChange={(event) => setPrompt(event.target.value)}
+          value={prompt}
+          type="text"
+          placeholder={
+            selectedChat ? "Ask SmartGPT anything..." : "Create a chat first"
+          }
+          disabled={loading || !selectedChat}
+          className="min-w-0 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-gray-400 focus-visible:ring-0"
+          required
+        />
+        <span className="hidden text-xs text-gray-500 sm:inline dark:text-gray-400">
+          {creditCost} credit{creditCost === 1 ? "" : "s"}
+        </span>
+        <button
+          type="submit"
+          disabled={loading || !selectedChat || !prompt.trim()}
+          aria-label={loading ? "Sending message" : "Send message"}
+          className="rounded-xl p-1 transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <img
+            src={loading ? assets.stop_icon : assets.send_icon}
+            alt=""
+            className="h-8 w-8"
+          />
         </button>
       </form>
+    </main>
+  );
+};
 
-      <div>
-
-      </div>
-      
-    </div>
-  )
-}
-
-export default ChatBox
+export default ChatBox;

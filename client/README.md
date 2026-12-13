@@ -1,6 +1,31 @@
-# React + Vite
+# SmartGPT frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Backend configuration
+
+The frontend sends all API requests to relative `/api/*` paths through Axios.
+Set `VITE_SERVER_URL` to the backend origin for the environment being built:
+
+```env
+# Local development
+VITE_SERVER_URL=http://localhost:3000
+
+# Render backend (replace the placeholder with the real service URL)
+VITE_SERVER_URL=https://REPLACE_WITH_RENDER_BACKEND_URL.onrender.com
+```
+
+The value may include a trailing slash; the frontend removes trailing slashes
+before constructing requests. Authentication remains raw JWT authorization via
+the `Authorization` request header. The frontend does not use authentication
+cookies or `withCredentials`.
+
+When the backend is hosted on Render, it must allow the deployed frontend
+origin through CORS and allow the `Authorization` header, `Content-Type`, the
+existing HTTP methods, and `OPTIONS` preflight requests.
+
+## Development
+
+Install dependencies and run the Vite development server with the existing
+package scripts.
 
 Currently, two official plugins are available:
 

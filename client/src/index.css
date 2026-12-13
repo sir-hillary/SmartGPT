@@ -8,8 +8,14 @@
   font-family: "Outfit", sans-serif;
 }
 
+body{
+  min-width: 320px;
+  background: #f8fafc;
+  color: #1e293b;
+}
+
 @theme{
-  --color-primary: #e6ccff;
+  --color-primary: #38bdf8;
 }
 
 ::-webkit-scrollbar{
@@ -27,4 +33,93 @@
 
 .loader div:nth-child(3){
   animation-delay: 0.4s;
+}
+
+button,
+[role="button"]{
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible{
+  outline: 2px solid #38bdf8;
+  outline-offset: 3px;
+}
+
+.app-shell{
+  min-height: 100vh;
+  background: #eff6ff;
+  color: #1e293b;
+}
+
+.shell-sidebar{
+  background: #ffffff;
+}
+
+.shell-menu-button,
+.shell-icon-button{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.65rem;
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+
+.shell-menu-button:hover,
+.shell-icon-button:hover{
+  background: rgb(56 189 248 / 0.14);
+}
+
+.shell-primary-button{
+  border-radius: 0.75rem;
+  background: #0077ff;
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.shell-primary-button:hover{
+  filter: brightness(1.06);
+}
+
+.shell-primary-button:active{
+  transform: translateY(1px);
+}
+
+.shell-secondary-button,
+.shell-input{
+  border: 1px solid #bae6fd;
+  border-radius: 0.75rem;
+  background: #f8fcff;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.shell-secondary-button:hover,
+.shell-input:focus-within{
+  border-color: #0d9488;
+  background: #ecfdf5;
+}
+
+.dark body,
+.dark .app-shell{
+  background: #071a2b;
+  color: #f8fafc;
+}
+
+.dark .shell-sidebar{
+  background: #0b2238;
+}
+
+.dark .shell-secondary-button,
+.dark .shell-input{
+  border-color: #164e63;
+  background: #0b2a3b;
+}
+
+@media (min-width: 768px){
+  .shell-sidebar{
+    position: relative;
+    min-width: 18rem;
+  }
 }

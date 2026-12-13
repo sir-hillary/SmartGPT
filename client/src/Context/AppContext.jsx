@@ -1,12 +1,26 @@
 /* eslint-disable no-unused-vars */
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import { dummyChats } from "../assets/assets";
 import axios from "axios";
 import toast from "react-hot-toast";
+import {
+  authConfig,
+  getErrorMessage,
+  isUnauthorizedError,
+} from "../utils/api";
 
-axios.defaults.baseURL = import.meta.env.VITE_SERVER_URL;
+const configuredServerUrl = import.meta.env.VITE_SERVER_URL?.trim();
+axios.defaults.baseURL = configuredServerUrl
+  ? configuredServerUrl.replace(/\/+$/, "")
+  : undefined;
 
 const AppContext = createContext();
 
@@ -19,58 +33,81 @@ export const AppContextProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem("token") || null);
   const [loadingUser, setLoadingUser] = useState(true);
 
-  const fetchUser = async () => {
+  const clearSession = useCallback(() => {
+    localStorage.removeItem("token");
+    setToken(null);
+    setUser(null);
+    setChats([]);
+    setSelectedChat(null);
+  }, []);
+
+  useEffect(() => {
+    const interceptorId = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (isUnauthorizedError(error)) {
+          clearSession();
+        }
+        return Promise.reject(error);
+      }
+    );
+
+    return () => axios.interceptors.response.eject(interceptorId);
+  }, [clearSession]);
+
+  const fetchUser = useCallback(async ({ notify = true } = {}) => {
     try {
-      const { data } = await axios.get("/api/user/data", {
-        headers: { Authorization: token },
-      });
+      const { data } = await axios.get("/api/user/data", authConfig(token));
 
       if (data.success) {
         setUser(data.user);
+        return true;
       } else {
-        toast.error(data.message);
+        if (notify) toast.error(data.message);
       }
     } catch (error) {
-      toast.error(error.message);
+      if (notify && !isUnauthorizedError(error)) {
+        toast.error(getErrorMessage(error));
+      }
     } finally {
       setLoadingUser(false);
     }
-  };
 
-  const createNewChat = async () => {
-    try {
-      if (!user) return toast("Login to create a new chat");
-      navigate("/");
-      await axios.get("/api/chat/create", {
-        headers: { Authorization: token },
-      });
-      await fetchUserChats();
-    } catch (error) {
-      toast.error(error.message);
-    }
-  };
+    return false;
+  }, [token]);
 
-  const fetchUserChats = async () => {
+  const fetchUserChats = useCallback(async () => {
     try {
-      const { data } = await axios.get("/api/chat/get", {
-        headers: { Authorization: token },
-      });
+      const { data } = await axios.get("/api/chat/get", authConfig(token));
       if (data.success) {
         setChats(data.chats);
-        //if the user has no chats, create one
         if (data.chats.length === 0) {
-          await createNewChat();
+          await axios.get("/api/chat/create", authConfig(token));
           return fetchUserChats();
-        } else {
-          setSelectedChat(data.chats[0]);
         }
+        setSelectedChat(data.chats[0]);
       } else {
         toast.error(data.message);
       }
     } catch (error) {
-      toast.error(error.message);
+      if (!isUnauthorizedError(error)) {
+        toast.error(getErrorMessage(error));
+      }
     }
-  };
+  }, [token]);
+
+  const createNewChat = useCallback(async () => {
+    try {
+      if (!user) return toast("Login to create a new chat");
+      navigate("/");
+      await axios.get("/api/chat/create", authConfig(token));
+      await fetchUserChats();
+    } catch (error) {
+      if (!isUnauthorizedError(error)) {
+        toast.error(getErrorMessage(error));
+      }
+    }
+  }, [fetchUserChats, navigate, token, user]);
 
   useEffect(() => {
     if (theme === "dark") {
@@ -88,16 +125,18 @@ export const AppContextProvider = ({ children }) => {
       setChats([]);
       setSelectedChat(null);
     }
-  }, [user]);
+  }, [fetchUserChats, user]);
 
   useEffect(() => {
     if(token){
       fetchUser();
     }else{
       setUser(null)
+      setChats([]);
+      setSelectedChat(null);
       setLoadingUser(false)
     } 
-  }, [token]);
+  }, [fetchUser, token]);
 
   const value = {
     navigate,
@@ -115,7 +154,8 @@ export const AppContextProvider = ({ children }) => {
     fetchUserChats,
     token,
     setToken,
-    axios
+    axios,
+    authConfig
   };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 };

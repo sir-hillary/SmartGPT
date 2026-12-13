@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import SideBar from "./Components/SideBar";
 import { Route, Routes, useLocation } from "react-router-dom";
 import ChatBox from "./Components/ChatBox";
@@ -15,8 +15,9 @@ const App = () => {
 
   const { user,loadingUser } = useAppContext();
 
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const {pathname} = useLocation()
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuButtonRef = useRef(null);
+  const { pathname } = useLocation();
 
   if(pathname === '/loading' || loadingUser){
     return <Loading />
@@ -25,23 +26,38 @@ const App = () => {
   return (
     <>
     <Toaster />
-    {!isMenuOpen && <img src={assets.menu_icon} className="absolute top-3 left-3 w-8 h-8 cursor-pointer md:hidden not-dark:invert" onClick={()=>setIsMenuOpen(true)}/>}
+    {!isMenuOpen && (
+      <button
+        ref={menuButtonRef}
+        type="button"
+        aria-label="Open navigation menu"
+        className="shell-menu-button absolute left-3 top-3 z-20 rounded-lg p-2 md:hidden"
+        onClick={() => setIsMenuOpen(true)}
+      >
+        <img src={assets.menu_icon} className="h-6 w-6 not-dark:invert" alt="" />
+      </button>
+    )}
 
-    {user ? ( <div className="dark:bg-gradient-to-b from-[#242124] to-[#000000] dark:text-white">
-        <div className="flex h-screen w-screen">
-          <SideBar setMenuOpen={setIsMenuOpen} menuOpen={isMenuOpen} />
+    {user ? (
+      <div className="app-shell dark:text-white">
+        <div className="flex h-screen w-screen overflow-hidden">
+          <SideBar
+            setMenuOpen={setIsMenuOpen}
+            menuOpen={isMenuOpen}
+            menuButtonRef={menuButtonRef}
+          />
           <Routes>
             <Route path="/" element={<ChatBox />} />
             <Route path="/credits" element={<Credits />} />
             <Route path="/community" element={<Community />} />
           </Routes>
         </div>
-      </div>) : (
-        <div className="bg-gradient-to-b from-[#242124] to-[#000000] flex items-center justify-center h-screen w-screen">
+      </div>
+    ) : (
+      <div className="flex h-screen w-screen items-center justify-center bg-[#071a2b]">
           <LogIn />
-        </div>
-      )}
-     
+      </div>
+    )}
     </>
   );
 };

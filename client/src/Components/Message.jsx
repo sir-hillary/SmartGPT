@@ -4,7 +4,7 @@ import moment from 'moment'
 import Markdown from 'react-markdown'
 import Prism from 'prismjs'
 
-const Message = ({message}) => {
+const Message = ({message, imagePrompt}) => {
 
   useEffect(()=>{
     Prism.highlightAll();
@@ -13,8 +13,8 @@ const Message = ({message}) => {
     <div>
       {message.role === 'user' ? (
         <div className='flex items-start gap-2 justify-end my-4'>
-            <div className='flex flex-col gap-2 p-2 px-4 bg-slate-50 dark:bg-[#57317C]/30 border border-[#80609F]/30 rounded-md max-w-2xl'>
-              <p className='text-sm dark:text-primary'>{message.content}</p>
+            <div className='flex max-w-2xl flex-col gap-2 rounded-md border border-sky-200 bg-sky-50 p-2 px-4 dark:border-sky-900 dark:bg-[#0b2a3b]'>
+              <p className='text-sm dark:text-sky-100'>{message.content}</p>
               <span className='text-xs text-gray-400 dark:text-[#B1A6C0]'>{moment(message.timestamp).fromNow()}</span>
             </div>
             <img src={assets.user_icon} alt="user-icon" className='w-8 rounded-full'/>
@@ -22,11 +22,15 @@ const Message = ({message}) => {
       )
     :
     (
-      <div className='inline-flex flex-col gap-2 p-2 px-4 max-w-2xl bg-primary/20 dark:bg-[#57317C]/30] border border-[#80609F]/30] rounded-md my-4'>
+      <div className='my-4 inline-flex max-w-2xl flex-col gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-2 px-4 dark:border-teal-900 dark:bg-teal-950/40'>
         {message.isImage ? (
-          <img src={message.content} alt="other user icon" className='w-full max-w-md mt-2 rounded-md' />
+          <img
+            src={message.content}
+            alt={imagePrompt ? `Generated image for: ${imagePrompt}` : "Generated AI image"}
+            className='mt-2 w-full max-w-md rounded-md'
+          />
         ): (
-          <div className='text-sm dark:text-primary reset-tw'><Markdown>{message.content}</Markdown></div>
+          <div className='reset-tw text-sm dark:text-emerald-100'><Markdown>{message.content}</Markdown></div>
         )}
         <span className='text-xs text-gray-400 dark:text-[#B1A6C0]'>{moment(message.timestamp).fromNow()}</span>
       </div>
